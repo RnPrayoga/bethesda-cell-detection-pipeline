@@ -1,0 +1,37 @@
+project:
+  name: bethesda-cell-detection-pipeline
+  mode: benchmark  # "benchmark" (default CPU/CI) or "riva" (local RIVA predictions in data/raw/)
+
+paths:
+  raw_gt: data/raw/val_ground_truth.csv
+  raw_yolo20: data/raw/pred_yolov8n_20x20.csv
+  raw_yolo50: data/raw/pred_yolov8n_50x50.csv
+  raw_unet: data/raw/pred_unet_resnet34.csv
+  paper_table1: data/metrics/paper_table1_validation.csv
+  processed_dir: data/processed
+  results_dir: results
+
+image:
+  width: 1024
+  height: 1024
+  standard_box_size: 100
+
+ensemble:
+  yolo_distance_px: 12.0
+  yolo_single_conf: 0.35
+  final_distance_px: 12.0
+  final_single_conf: 0.0
+
+postprocessing:
+  nms_iou_threshold: 0.75
+  grid_size: 4
+  dense_count_threshold: 30
+  dense_conf_threshold: 0.1
+  sparse_conf_threshold: 0.001
+  clf_trigger_conf: 0.01
+  clf_binary_threshold: 0.05
+
+evaluation:
+  eval_iou_threshold: 0.50
+  map_iou_thresholds: [0.50, 0.55, 0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90, 0.95]
+  sweep_thresholds: [0.00, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.50, 0.60, 0.70, 0.80]

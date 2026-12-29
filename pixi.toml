@@ -21,3 +21,7 @@ papermill = ">=2.6"
 
 [tasks]
 check = { cmd = "python --version && quarto --version", description = "Verify core tools are available" }
+self-test = { cmd = "python scripts/self_test.py", description = "Run unit tests on core ensemble and post-processing functions" }
+download = { cmd = "python scripts/download_data.py", description = "Prepare deterministic benchmark data and verify SHA-256 checksums" }
+pipeline = { cmd = "python scripts/run_pipeline.py", depends-on = ["download"], description = "Run two-stage ensemble, 3-step optimization, ablation, and confidence sweep" }
+reproduce = { depends-on = ["self-test", "pipeline"], description = "Run full verification and pipeline reproduction from raw data" }
