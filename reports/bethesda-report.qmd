@@ -1,0 +1,200 @@
+---
+title: "Pipeline Optimasi Multi-Tahap untuk Deteksi Sel Bethesda pada Sitologi Pap Smear"
+author: "Raden Nimi Prayoga Eka Satria"
+date: today
+format:
+  html:
+    embed-resources: true
+    toc: true
+    code-fold: true
+execute:
+  echo: false
+  warning: false
+jupyter: python3
+---
+
+```{python}
+import json
+import platform
+import subprocess
+from pathlib import Path
+
+import matplotlib
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import scipy
+import seaborn as sns
+import yaml
+from IPython.display import Markdown, display
+
+ROOT = Path.cwd().parent if Path.cwd().name == "reports" else Path.cwd()
+cfg = yaml.safe_load((ROOT / "config" / "config.yaml").read_text())
+summary = json.loads((ROOT / "results" / "pipeline_summary.json").read_text())
+ablation_df = pd.read_csv(ROOT / "results" / "benchmark_ablation.csv")
+sweep_df = pd.read_csv(ROOT / "results" / "confidence_sweep.csv")
+paper_df = pd.read_csv(ROOT / "results" / "paper_table1_summary.csv")
+
+
+def show_md_table(df: pd.DataFrame) -> None:
+    headers = list(df.columns)
+    lines = [
+        "| " + " | ".join(str(h) for h in headers) + " |",
+        "| " + " | ".join(["---"] * len(headers)) + " |",
+    ]
+    for _, row in df.iterrows():
+        lines.append("| " + " | ".join(str(row[h]) for h in headers) + " |")
+    display(Markdown("\n".join(lines)))
+```
+
+```{python}
+mode = summary["mode"]
+if mode == "benchmark":
+    display(Markdown(
+        "> **Catatan Mode Eksekusi (`benchmark`):** Laporan ini memverifikasi eksekusi penuh pipeline "
+        "ensemble dua tahap dan post-processing tiga tahap pada data benchmark deterministik "
+        f"(**{summary['n_images']}** patch validasi, **{summary['n_ground_truth']}** sel ground-truth) "
+        "agar dapat direproduksi di CPU/CI tanpa GPU. Angka empiris asli dataset RIVA dari "
+        "Amster & Polotto (2026) disajikan terpisah pada Bagian 3."
+    ))
+else:
+    display(Markdown(
+        "> **Catatan Mode Eksekusi (`riva`):** Laporan ini dijalankan langsung menggunakan berkas "
+        "prediksi dataset RIVA lokal pada `data/raw/`."
+    ))
+```
+
+## 1. Ringkasan Eksekusi & Studi Ablasi Pipeline
+
+```{python}
+fm = summary["final_metrics"]
+display(Markdown(
+    f"Seluruh tahapan pipeline (Centroid Ensemble `{cfg['ensemble']['yolo_distance_px']} px`, "
+    f"Permissive NMS `IoU > {cfg['postprocessing']['nms_iou_threshold']}`, Spatial Density Filtering "
+    f"grid `{cfg['postprocessing']['grid_size']}x{cfg['postprocessing']['grid_size']}`, dan penyaringan "
+    f"klasifikasi biner `< {cfg['postprocessing']['clf_trigger_conf']}`) selesai dalam "
+    f"**{summary['runtime_sec']} detik** di CPU. Prediksi akhir menghasilkan **{fm['tp']} TP**, "
+    f"**{fm['fp']} FP**, **Recall {fm['recall']}**, **Precision {fm['precision']}**, "
+    f"**F1 {fm['f1']}**, dan **mAP50-95 {fm['map50_95']}**."
+))
+show_md_table(ablation_df)
+```
+
+```{python}
+#| label: fig-ablation
+#| fig-cap: "Perubahan jumlah False Positive (kiri) dan mAP50-95 (kanan) di setiap tahap ensemble dan post-processing pada data verifikasi."
+#| fig-alt: "Dua grafik batang horizontal berdampingan yang menampilkan penurunan jumlah False Positive serta peningkatan kestabilan mAP50-95 mulai dari model tunggal YOLOv8n hingga tahap akhir penyaringan biner."
+
+fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.4))
+
+axes[0].barh(ablation_df["stage"], ablation_df["fp"], color="#64748b")
+axes[0].invert_yaxis()
+axes[0].set_xlabel("Jumlah False Positive (FP)")
+axes[0].set_title("Reduksi False Positive per Tahap")
+axes[0].grid(axis="x", alpha=0.3)
+
+axes[1].barh(ablation_df["stage"], ablation_df["map50_95"], color="#2563eb")
+axes[1].invert_yaxis()
+axes[1].set_xlabel("mAP50-95")
+axes[1].set_xlim(0, 1.0)
+axes[1].set_title("Performa mAP50-95 per Tahap")
+axes[1].grid(axis="x", alpha=0.3)
+
+plt.tight_layout()
+plt.show()
+```
+
+## 2. Analisis Trade-Off Confidence Threshold (Reproduksi Pola Fig. 3)
+
+```{python}
+display(Markdown(
+    f"Sesuai temuan Amster & Polotto (2026), mengoptimalkan **mAP50-95** menuntut ambang confidence "
+    f"yang rendah (recall tinggi), sedangkan keseimbangan klinis terbaik (**F1-score**) tercapai pada "
+    f"ambang confidence lebih tinggi: puncak **F1 = {summary['peak_f1_score']}** pada "
+    f"**confidence threshold = {summary['peak_f1_threshold']}**."
+))
+show_md_table(sweep_df)
+```
+
+```{python}
+#| label: fig-confidence-sweep
+#| fig-cap: "Kurva trade-off Precision, Recall, F1-score, dan mAP50-95 terhadap variasi confidence threshold pada output akhir pipeline."
+#| fig-alt: "Grafik garis empat metrik terhadap confidence threshold dari 0.00 hingga 0.80 yang menunjukkan Precision meningkat saat threshold naik, Recall dan mAP50-95 menurun, dan F1-score mencapai puncak di area tengah."
+
+fig, ax = plt.subplots(figsize=(7.8, 4.3))
+ax.plot(sweep_df["confidence_threshold"], sweep_df["precision"], marker="o", label="Precision")
+ax.plot(sweep_df["confidence_threshold"], sweep_df["recall"], marker="s", label="Recall")
+ax.plot(sweep_df["confidence_threshold"], sweep_df["f1"], marker="^", linewidth=2.2, label="F1 Score")
+ax.plot(sweep_df["confidence_threshold"], sweep_df["map50_95"], marker="D", linestyle="--", label="mAP50-95")
+
+ax.axvline(summary["peak_f1_threshold"], color="#7c3aed", linestyle=":", alpha=0.8)
+ax.annotate(
+    f"Puncak F1: {summary['peak_f1_score']:.3f} (@ {summary['peak_f1_threshold']})",
+    xy=(summary["peak_f1_threshold"], summary["peak_f1_score"]),
+    xytext=(min(summary["peak_f1_threshold"] + 0.08, 0.55), min(summary["peak_f1_score"] + 0.06, 0.96)),
+    arrowprops=dict(arrowstyle="->", color="#7c3aed"),
+    fontsize=9,
+    fontweight="bold",
+    color="#7c3aed",
+)
+
+ax.set_xlabel("Confidence Threshold")
+ax.set_ylabel("Skor")
+ax.set_ylim(0, 1.05)
+ax.set_title("Trade-Off Metrik Evaluasi terhadap Confidence Threshold")
+ax.grid(alpha=0.3)
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+
+## 3. Perbandingan Metrik Validasi RIVA (Tabel 1 Amster & Polotto, 2026)
+
+```{python}
+final_paper = paper_df.loc[paper_df["model"] == "Final prediction"].iloc[0]
+display(Markdown(
+    f"Pada himpunan validasi RIVA asli (131 patch `1024x1024`), pipeline akhir mencapai puncak "
+    f"**mAP50-95 = {final_paper['map50_95']}** dan memangkas jumlah False Positive sebesar "
+    f"**{final_paper['fp_reduction_vs_y50_pct']}%** dibanding model tunggal `YOLOv8n 50x50`."
+))
+show_md_table(paper_df)
+```
+
+```{python}
+#| label: fig-paper-table1
+#| fig-cap: "Perbandingan F1-score dan mAP50-95 antar model pada validasi RIVA berdasarkan Tabel 1 Amster & Polotto (2026)."
+#| fig-alt: "Grafik batang berkelompok yang membandingkan skor F1 dan mAP50-95 untuk YOLOv8n 20x20, YOLOv8n 50x50, YOLO ensemble, U-Net, dan Final prediction."
+
+x = np.arange(len(paper_df))
+w = 0.36
+fig, ax = plt.subplots(figsize=(8.2, 4.0))
+ax.bar(x - w / 2, paper_df["f1"], width=w, label="F1 Score", color="#64748b")
+ax.bar(x + w / 2, paper_df["map50_95"], width=w, label="mAP50-95", color="#2563eb")
+ax.set_xticks(x)
+ax.set_xticklabels(paper_df["model"], rotation=15, ha="right")
+ax.set_ylim(0, 0.9)
+ax.set_ylabel("Skor")
+ax.set_title("Perbandingan Model pada Validasi RIVA (Tabel 1 Jurnal)")
+ax.grid(axis="y", alpha=0.3)
+ax.legend()
+plt.tight_layout()
+plt.show()
+```
+
+## 4. Versi Perangkat Lunak
+
+```{python}
+quarto_ver = subprocess.check_output(["quarto", "--version"], text=True).strip()
+versions_df = pd.DataFrame([
+    {"Perangkat Lunak": "Python", "Versi": platform.python_version()},
+    {"Perangkat Lunak": "Sistem Operasi", "Versi": f"{platform.system()} ({platform.machine()})"},
+    {"Perangkat Lunak": "Quarto", "Versi": quarto_ver},
+    {"Perangkat Lunak": "NumPy", "Versi": np.__version__},
+    {"Perangkat Lunak": "SciPy", "Versi": scipy.__version__},
+    {"Perangkat Lunak": "pandas", "Versi": pd.__version__},
+    {"Perangkat Lunak": "matplotlib", "Versi": matplotlib.__version__},
+    {"Perangkat Lunak": "seaborn", "Versi": sns.__version__},
+    {"Perangkat Lunak": "PyYAML", "Versi": yaml.__version__},
+])
+show_md_table(versions_df)
+```
