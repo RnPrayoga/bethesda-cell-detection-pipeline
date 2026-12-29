@@ -114,10 +114,7 @@ Dataset asli RIVA (959 patch Pap smear `1024x1024`, Perez Bianchi et al., 2025) 
 - **Teks dokumentasi & laporan** (`README.md`, `metadata/`, laporan): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Dataset RIVA asli:** mengikuti lisensi penerbit aslinya (Perez Bianchi et al., 2025; tidak disimpan dalam repositori ini).
 
-## Cara cite
+## Cite
 
 Gunakan tombol **Cite this repository** di GitHub atau berkas `CITATION.cff` (ORCID: [0009-0009-0518-1860](https://orcid.org/0009-0009-0518-1860)).
 
-## Kontak
-
-Raden Nimi Prayoga Eka Satria. Pertanyaan, saran, atau laporan kendala reproduksi dapat disampaikan melalui [GitHub Issues](https://github.com/RnPrayoga/bethesda-cell-detection-pipeline/issues).
