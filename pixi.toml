@@ -4,7 +4,7 @@ description = "Reproducible multi-stage ensemble and post-processing optimizatio
 authors = ["Raden Nimi Prayoga Eka Satria <prayoga13eka@gmail.com>"]
 channels = ["conda-forge"]
 platforms = ["linux-64", "osx-arm64", "osx-64", "win-64"]
-version = "0.1.0"
+version = "1.0.0"
 
 [dependencies]
 python = "3.12.*"
@@ -22,6 +22,7 @@ papermill = ">=2.6"
 [tasks]
 check = { cmd = "python --version && quarto --version", description = "Verify core tools are available" }
 self-test = { cmd = "python scripts/self_test.py", description = "Run unit tests on core ensemble and post-processing functions" }
+lint-citation = { cmd = "pixi exec cffconvert --validate -i CITATION.cff", description = "Validate CITATION.cff metadata" }
 download = { cmd = "python scripts/download_data.py", description = "Prepare deterministic benchmark data and verify SHA-256 checksums" }
 pipeline = { cmd = "python scripts/run_pipeline.py", depends-on = ["download"], description = "Run two-stage ensemble, 3-step optimization, ablation, and confidence sweep" }
 report = { cmd = "quarto render reports/bethesda-report.qmd", depends-on = ["pipeline"], description = "Render the self-contained Quarto HTML report" }
