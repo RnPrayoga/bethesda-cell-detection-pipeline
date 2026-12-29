@@ -1,0 +1,5 @@
+name	url	md5	unpack	dest
+val_ground_truth	deterministic://bethesda-benchmark/v1/val_ground_truth.csv	none	none	data/raw/val_ground_truth.csv
+pred_yolov8n_20x20	deterministic://bethesda-benchmark/v1/pred_yolov8n_20x20.csv	none	none	data/raw/pred_yolov8n_20x20.csv
+pred_yolov8n_50x50	deterministic://bethesda-benchmark/v1/pred_yolov8n_50x50.csv	none	none	data/raw/pred_yolov8n_50x50.csv
+pred_unet_resnet34	deterministic://bethesda-benchmark/v1/pred_unet_resnet34.csv	none	none	data/raw/pred_unet_resnet34.csv
