@@ -86,6 +86,7 @@ You can also reproduce the full pipeline inside an isolated container built dire
 ```bash
 docker build -t bethesda-pipeline:1.0.0 .
 docker run --rm bethesda-pipeline:1.0.0
+```
 
 ## Output
 
