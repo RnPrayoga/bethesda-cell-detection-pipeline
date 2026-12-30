@@ -79,6 +79,14 @@ Daftar task yang tersedia di `pixi.toml`:
 | `pixi run lint-citation` | Memvalidasi metadata `CITATION.cff` |
 | `pixi run reproduce` | Menjalankan `self-test` + `download` + `pipeline` + `report` secara berurutan |
 
+### Running with Docker
+
+You can also reproduce the full pipeline inside an isolated container built directly from `pixi.lock`:
+
+```bash
+docker build -t bethesda-pipeline:1.0.0 .
+docker run --rm bethesda-pipeline:1.0.0
+
 ## Output
 
 Menjalankan `pixi run reproduce` menghasilkan berkas berikut (semuanya ter-gitignore agar `git status` tetap bersih):
