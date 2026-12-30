@@ -81,7 +81,7 @@ Daftar task yang tersedia di `pixi.toml`:
 
 ### Running with Docker
 
-You can also reproduce the full pipeline inside an isolated container built directly from `pixi.lock`:
+Seluruh *pipeline* juga dapat direproduksi di dalam *container* terisolasi yang dibangun langsung dari `pixi.lock`:
 
 ```bash
 docker build -t bethesda-pipeline:1.0.0 .
